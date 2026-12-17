@@ -22,6 +22,7 @@ export interface GameSnapshot {
 }
 interface Callbacks {
   onGame: (game: GameSnapshot) => void;
+  onDiscovery?: (message: string) => void;
   onUnavailable: () => void;
 }
 
@@ -54,7 +55,7 @@ export class HomeOctocatRuntime {
     this.originalTranslate = hero.style.translate;
     this.originalWillChange = hero.style.willChange;
     this.renderer = createHomeOctocatRenderer(canvas);
-    this.world = new WorldRenderer(worldCanvas);
+    this.world = new WorldRenderer(worldCanvas, callbacks.onDiscovery);
     this.loop = new FixedStepLoop({
       fixedDt: 1 / 120,
       maxSteps: 6,
@@ -71,6 +72,7 @@ export class HomeOctocatRuntime {
         this.visible = entry.isIntersecting;
         if (!this.motion.playing) {
           canvas.style.visibility = this.visible ? "visible" : "hidden";
+          if (this.alternateCanvas) this.alternateCanvas.style.visibility = canvas.style.visibility;
           hitTarget.style.visibility = this.visible ? "visible" : "hidden";
           if (this.companionControls)
             this.companionControls.style.visibility = this.visible
@@ -157,12 +159,27 @@ export class HomeOctocatRuntime {
     this.render();
   };
 
+  private alternateCanvas?: HTMLCanvasElement;
   private alternate?: CanvasOctocatRenderer;
   private pal: Pal = "Mochi";
 
+  get book() {
+    return this.world.landscape.book;
+  }
+
+  knock() {
+    if (this.motion.phase !== "ready") return;
+    this.world.landscape.knock(this.motion);
+    this.audio.play("boop");
+    this.render();
+  }
+
   selectPal(pal: Pal, canvas: HTMLCanvasElement) {
     if (pal !== "Mochi") this.alternate ??= new CanvasOctocatRenderer(canvas);
-    this.pal = pal;
+    this.alternateCanvas = canvas;
+    canvas.style.visibility = this.canvas.style.visibility;
+    this.pal = this.world.landscape.pal = pal;
+    if (this.motion.phase === "ready") this.book.choose(pal);
     this.render();
   }
 
@@ -244,9 +261,11 @@ export class HomeOctocatRuntime {
 
   play() {
     this.refresh();
+    this.world.landscape.reset();
     this.motion.play();
     this.paused = false;
     this.canvas.style.visibility = "visible";
+    if (this.alternateCanvas) this.alternateCanvas.style.visibility = "visible";
     this.hero.style.willChange = "translate";
     this.syncLoop();
     this.render();
@@ -262,6 +281,7 @@ export class HomeOctocatRuntime {
   }
 
   restart() {
+    this.world.landscape.reset();
     this.motion.reset();
     this.motion.begin();
     this.paused = false;

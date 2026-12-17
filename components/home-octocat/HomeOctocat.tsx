@@ -71,6 +71,10 @@ export default function HomeOctocat() {
     if (ready && alternateRef.current)
       runtimeRef.current?.selectPal(pal, alternateRef.current);
   }, [pal, ready]);
+  const [book, setBook] = useState({ count: 0, hint: "" });
+  const [discovery, setDiscovery] = useState("");
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [quiet, setQuiet] = useState(false);
   const [paused, setPaused] = useState(false);
 
   const [unavailable, setUnavailable] = useState(false);
@@ -89,6 +93,7 @@ export default function HomeOctocat() {
   const start = useCallback(() => {
     activeRef.current = true;
     pausedRef.current = false;
+    setDiscovery("");
     setActive(true);
     setPaused(false);
     runtimeRef.current?.play();
@@ -181,6 +186,13 @@ export default function HomeOctocat() {
           hero,
           {
             onGame: setGame,
+            onDiscovery: (message) => {
+              const entry = runtimeRef.current?.book;
+              if (entry) setBook({ count: entry.count, hint: entry.hint });
+              setDiscovery(message);
+              clearTimeout(noticeTimer.current);
+              noticeTimer.current = setTimeout(() => setDiscovery(""), 3300);
+            },
             onUnavailable: () => {
               stop(false);
               setUnavailable(true);
@@ -190,6 +202,7 @@ export default function HomeOctocat() {
           companionRef.current ?? undefined,
         );
         runtimeRef.current = runtime;
+        setBook({ count: runtime.book.count, hint: runtime.book.hint });
         runtime.setReducedMotion(reducedRef.current);
         if (activeRef.current) runtime.play();
         setReady(true);
@@ -203,14 +216,15 @@ export default function HomeOctocat() {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      clearTimeout(noticeTimer.current);
       runtimeRef.current?.destroy();
       runtimeRef.current = null;
       announceHomeOctocat(false);
     };
   }, [start, stop]);
   useEffect(() => {
-    runtimeRef.current?.setReducedMotion(reducedMotion);
-  }, [reducedMotion]);
+    runtimeRef.current?.setReducedMotion(reducedMotion || quiet);
+  }, [reducedMotion, quiet, ready]);
   useEffect(() => {
     announceHomeOctocat(active);
     if (!active && restoreFocusRef.current) {
@@ -410,11 +424,12 @@ export default function HomeOctocat() {
     touch.current[direction] = down;
     syncAxis();
   };
+
   const running = game.phase === "climbing";
   const animation = {
-    initial: { opacity: 0, y: reducedMotion ? 0 : 10 },
+    initial: { opacity: 0, y: reducedMotion || quiet ? 0 : 10 },
     animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: reducedMotion ? 0 : 5 },
+    exit: { opacity: 0, y: reducedMotion || quiet ? 0 : 5 },
     transition: { type: "spring", stiffness: 260, damping: 26 },
   };
 
@@ -511,6 +526,10 @@ export default function HomeOctocat() {
       <AnimatePresence>
         {active && (
           <motion.div className={styles.gameUI} {...animation}>
+            {game.phase === "ready" && (
+              <button className={styles.moon} type="button" aria-label="Knock on the moon"
+                title="Knock on the moon" onClick={() => runtimeRef.current?.knock()} />
+            )}
             <header className={styles.hud}>
               <div className={styles.brand}>
                 <span className={styles.dot} />
@@ -583,9 +602,9 @@ export default function HomeOctocat() {
                 } metres`}
               >
                 <span>
-                  {game.celebrating
+                  {discovery || (game.celebrating
                     ? `✦ Lantern ${game.lanterns} lit. Lovely flying!`
-                    : `Next sky lantern · ${(game.lanterns + 1) * 100}m`}
+                    : `Next sky lantern · ${(game.lanterns + 1) * 100}m`)}
                 </span>
                 <div className={styles.goalTrack}>
                   <i
@@ -610,27 +629,17 @@ export default function HomeOctocat() {
                   className={`${styles.card} ${styles.intro}`}
                   {...animation}
                 >
-                  <span className={styles.eyebrow}>a tiny escape</span>
+                  <span className={styles.eyebrow}>Sky Climbers · {book.count}/3 secrets</span>
                   <h2>{pal === "Mochi" ? "Little bunny" : pal === "Pip" ? "Little fox" : pal === "Volt" ? "Little bot" : "Little moth"}. Big sky.</h2>
-                  <div role="group" aria-label="Choose a climber"
-                    style={{ display: "flex", justifyContent: "center", gap: 4, marginTop: 8 }}>
-                    {(["Mochi", "Pip", "Volt", "Luma"] as const).map((name, i) => (
+                  <div role="group" aria-label="Choose a climber" className={styles.picker}>
+                    {(["Mochi", "Pip", "Volt", "Luma"] as const).map((name) => (
                       <button key={name} type="button" aria-pressed={pal === name}
-                        onClick={() => setPal(name)}
-                        style={{
-                          borderRadius: 20, padding: "7px 10px", fontSize: 13,
-                          background: pal === name ? ["#fff4d7","#ff995a","#ffce62","#c4affe"][i] : "#223044",
-                          color: pal === name ? "#172235" : "white",
-                        }}>
+                        onClick={() => setPal(name)}>
                         {name}
                       </button>
                     ))}
                   </div>
-                  <p>
-                    Walk, then jump when you&apos;re ready.
-                    <br />
-                    Amber pads boost you. Link landings. Light the sky.
-                  </p>
+                  <p role="status">{discovery || book.hint}</p>
                   <button
                     type="button"
                     className={styles.primary}
@@ -639,9 +648,12 @@ export default function HomeOctocat() {
                   >
                     Let&apos;s explore <ArrowRight size={16} />
                   </button>
-                  <span className={styles.cardHint}>
-                    3 hearts · flower checkpoints · first lantern at 100m
-                  </span>
+                  {!reducedMotion && (
+                    <button type="button" className={styles.effects} aria-pressed={!quiet}
+                      onClick={() => setQuiet((value) => !value)}>
+                      Motion effects {quiet ? "off" : "on"}
+                    </button>
+                  )}
                 </motion.div>
               )}
               {paused && (

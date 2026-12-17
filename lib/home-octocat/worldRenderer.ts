@@ -1,3 +1,4 @@
+import { Landscape } from "./landscape";
 import {
   clamp,
   nextPlatform,
@@ -15,13 +16,16 @@ export function platformOpacity(screenY: number, height: number) {
 export class WorldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private dpr = 1;
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  readonly landscape: Landscape;
+  constructor(private readonly canvas: HTMLCanvasElement, notify?: (message: string) => void) {
+    this.landscape = new Landscape(notify ?? (() => undefined));
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas unavailable");
     this.ctx = ctx;
   }
 
   resize(width: number, height: number) {
+    this.landscape.resize();
     this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     this.canvas.width = Math.round(width * this.dpr);
     this.canvas.height = Math.round(height * this.dpr);
@@ -49,29 +53,17 @@ export class WorldRenderer {
     ctx.clearRect(0, 0, width, height);
     if (!m.playing) return;
     const camera = m.previousCamera + (m.camera - m.previousCamera) * alpha;
-    // Start over the portfolio, then let it recede into a quiet night sky.
-    const cover = clamp(camera / 280, 0, 1);
-    ctx.fillStyle = `rgba(13,23,26,${0.87 + cover * 0.12})`;
-    ctx.fillRect(0, 0, width, height);
-    const glow = ctx.createRadialGradient(
-      width / 2,
-      height * 0.65,
-      0,
-      width / 2,
-      height * 0.65,
-      height * 0.8,
-    );
-    glow.addColorStop(0, "#28413a55");
-    glow.addColorStop(1, "#18262900");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
-    for (let i = 0; i < 48; i++) {
-      const x = (i * 173.17 + 37) % width;
-      const y = (i * 97.71 + camera * 0.16) % height;
-      ctx.fillStyle = i % 5 ? "#cbdaca22" : "#d5dfce44";
-      ctx.beginPath();
-      ctx.arc(x, y, i % 5 ? 0.7 : 1.2, 0, Math.PI * 2);
-      ctx.fill();
+    this.landscape.draw(ctx, m, camera);
+    if (m.phase === "ready") {
+      const base = m.platforms[0];
+      if (base) {
+        ctx.save();
+        ctx.translate(m.fieldLeft, camera);
+        this.platform(base, m);
+        ctx.restore();
+      }
+      this.landscape.accents(ctx, m, camera);
+      return;
     }
     ctx.save();
     ctx.translate(m.fieldLeft, camera);
@@ -79,7 +71,7 @@ export class WorldRenderer {
     ctx.font = "9px monospace";
     ctx.textAlign = "left";
     const topAltitude = Math.ceil((m.launchY + camera) / 250) * 250;
-    for (let h = 250; h <= topAltitude; h += 250) {
+    for (let h = Math.max(250, topAltitude - Math.ceil(height / 250 + 1) * 250); h <= topAltitude; h += 250) {
       const y = m.launchY - h;
       if (y + camera < 90 || y + camera > height - 40) continue;
       ctx.fillStyle = "#b5cbb233";
@@ -139,11 +131,11 @@ export class WorldRenderer {
         const bob = m.reducedMotion ? 0 : Math.sin(m.time * 2.6 + p.id) * 3;
         const x = p.x + p.width / 2;
         const y = p.y - 31 + bob;
-        ctx.fillStyle = "#efcf8355";
+        ctx.fillStyle = "#ffc05859";
         ctx.beginPath();
         ctx.arc(x, y, 12, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#f4d58c";
+        ctx.fillStyle = "#fff09e";
         this.star(
           x,
           y,
@@ -152,20 +144,6 @@ export class WorldRenderer {
         );
       }
       ctx.restore();
-    }
-    if (!m.reducedMotion) {
-      for (let i = 1; i < m.flowTrail.length; i++) {
-        const a = m.flowTrail[i - 1];
-        const b = m.flowTrail[i];
-        ctx.globalAlpha = (Math.min(a.life, b.life) / 0.32) * 0.45;
-        ctx.strokeStyle = m.boostTime > 0 ? "#f6c57e" : "#b9e5d0";
-        ctx.lineWidth = 2 + (i / m.flowTrail.length) * 3;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
     }
     for (const p of m.particles) {
       ctx.globalAlpha = p.life / p.maxLife;
@@ -211,6 +189,7 @@ export class WorldRenderer {
       }
     }
     ctx.restore();
+    this.landscape.accents(ctx, m, camera);
     // Small, stable flow readout; the timer is drawn without React frame updates.
     if (m.chain > 1 && m.phase === "climbing") {
       ctx.textAlign = "center";
@@ -237,6 +216,16 @@ export class WorldRenderer {
     const ctx = this.ctx;
     const squash = Math.sin((1 - p.hit) * Math.PI) * p.hit * 4;
     const y = p.y; // The sole stays on the collision surface during compression.
+    if (p.hit > 0 && !m.reducedMotion) {
+      ctx.save();
+      ctx.globalAlpha *= p.hit * .7;
+      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = "#fff6bb";
+      ctx.beginPath();
+      ctx.ellipse(p.x + p.width/2, y, (1-p.hit)*p.width*.73, 9*(1-p.hit), 0, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
     const color =
       p.kind === "boost"
         ? "#f1bd77"
@@ -246,7 +235,7 @@ export class WorldRenderer {
             ? "#e6ce97"
             : p.kind === "crumble"
               ? "#cba992"
-              : "#96ada1";
+              : "#abecff";
     ctx.save();
     if (p.broken) {
       ctx.globalAlpha *= p.hit;
@@ -256,7 +245,7 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.roundRect(p.x + 2, y + 4, p.width - 4, 9, 5);
     ctx.fill();
-    ctx.fillStyle = p.kind === "spring" ? "#60795e" : "#344c44";
+    ctx.fillStyle = p.kind === "spring" ? "#60795e" : "#152c4e";
     ctx.beginPath();
     ctx.roundRect(p.x, y, p.width, 9 - squash * 0.4, 5);
     ctx.fill();
@@ -442,6 +431,7 @@ export class WorldRenderer {
   }
 
   destroy() {
+    this.landscape.destroy();
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 }

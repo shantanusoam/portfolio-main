@@ -628,3 +628,91 @@ button:disabled .hopDot {
   background: #d6bd81;
   transform-origin: left;
 }
+
+/* Sky Climbers. Match the interactive target to the planet in Landscape. */
+.moon {
+  position: absolute;
+  left: 81%;
+  top: max(113px, 24%);
+  translate: -50% -50%;
+  width: clamp(54px, 15vmin, 136px);
+  aspect-ratio: 1;
+  pointer-events: auto;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.moon:focus-visible, .moon:hover {
+  outline: 1px solid #fff2caab;
+  outline-offset: 5px;
+  box-shadow: 0 0 36px #ffdd9452;
+}
+.hud, .skyGoal, .card.intro {
+  background: linear-gradient(145deg, #112340f7, #080f24f2);
+  border: 1px solid #add6ff38;
+  box-shadow: 0 14px 44px #040e2733, inset 0 1px #ffffff10;
+}
+.hud, .skyGoal, .intro h2, .brand strong { color: #fff8e9; }
+.brand span:not(.dot), .score small, .score i, .instructions { color: #bacce2; }
+.actions button, .controls button {
+  background: #10203bee;
+  border-color: #add6ff40;
+  color: #e2efff;
+}
+.card.intro {
+  bottom: max(56px, env(safe-area-inset-bottom));
+  width: min(390px, calc(100vw - 24px));
+  padding: 14px 20px 8px;
+}
+.intro .eyebrow { color: #92e7dc; }
+.intro h2 { margin: 5px 0 12px; }
+.picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.picker button {
+  min-height: 40px;
+  background: #c3deff0c;
+  border: 1px solid #b6ddff2e;
+  color: #d8ecff;
+  font-size: 13px;
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.picker button:hover { border-color: #effafa; }
+.picker button[aria-pressed="true"] { color: #101a34; font-weight: 600; background: #ffd2df; }
+.picker button:nth-child(2)[aria-pressed="true"] { background: #ffab78; }
+.picker button:nth-child(3)[aria-pressed="true"] { background: #ffe184; }
+.picker button:nth-child(4)[aria-pressed="true"] { background: #cdbaff; }
+.intro p {
+  display: grid;
+  align-items: center;
+  min-height: 36px;
+  margin: 5px 0;
+  line-height: 1.35;
+  color: #c9dcf4;
+}
+.intro .primary { background: #abf0d8; color: #0c2433; font-weight: 600; }
+.intro .primary:hover { background: #d0fff0; }
+.effects {
+  background: transparent;
+  border: 0;
+  color: #b3cce4;
+  font-size: 11px;
+  min-height: 32px;
+  cursor: pointer;
+}
+@media (max-height: 590px) {
+  .card.intro { padding: 8px 12px; bottom: 44px; }
+  .intro h2 { display: none; }
+  .intro p { margin: 2px 0; }
+  .intro .primary { min-height: 36px; padding: 6px; }
+  .intro .effects { min-height: 25px; }
+}
+@media (max-height: 440px) and (min-width: 560px) {
+  .card.intro { left: 10px; translate: none; width: 43%; bottom: 46px; }
+}

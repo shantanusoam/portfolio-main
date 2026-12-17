@@ -613,7 +613,6 @@ export class HomeOctocatMotion {
       this.phase === "climbing" &&
       !this.grounded &&
       !this.recovering &&
-      (this.boostTime > 0 || this.chain >= 3) &&
       this.trailClock > 0.025
     ) {
       this.trailClock = 0;
