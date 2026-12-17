@@ -26,6 +26,7 @@ import type {
   GameSnapshot,
   HomeOctocatRuntime,
 } from "@/lib/home-octocat/runtime";
+import type { Pal } from "@/lib/home-octocat/pals";
 import styles from "./HomeOctocat.module.css";
 
 const BEST_KEY = "portfolio:mochi-best:manual-v2";
@@ -45,6 +46,8 @@ const INITIAL: GameSnapshot = {
 };
 
 export default function HomeOctocat() {
+  const alternateRef = useRef<HTMLCanvasElement>(null);
+  const [pal, setPal] = useState<Pal>("Mochi");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<HTMLButtonElement>(null);
@@ -62,9 +65,14 @@ export default function HomeOctocat() {
     y: number;
     moved: boolean;
   } | null>(null);
-  const [active, setActive] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [ready, setReady] = useState(false);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    if (ready && alternateRef.current)
+      runtimeRef.current?.selectPal(pal, alternateRef.current);
+  }, [pal, ready]);
+  const [paused, setPaused] = useState(false);
+
   const [unavailable, setUnavailable] = useState(false);
   const [sound, setSound] = useState(false);
   const [best, setBest] = useState(0);
@@ -417,8 +425,8 @@ export default function HomeOctocat() {
       className={styles.layer}
       aria-label={
         active
-          ? "Mochi, a little higher. Climbing game"
-          : "Mochi home companion"
+          ? `${pal}, a little higher. Climbing game`
+          : `${pal} home companion`
       }
       role={active ? "dialog" : undefined}
       aria-modal={active || undefined}
@@ -462,7 +470,13 @@ export default function HomeOctocat() {
         ref={canvasRef}
         className={styles.canvas}
         aria-hidden="true"
-        hidden={!ready}
+        hidden={!ready || pal !== "Mochi"}
+      />
+      <canvas
+        ref={alternateRef}
+        className={styles.canvas}
+        aria-hidden="true"
+        hidden={!ready || pal === "Mochi"}
       />
       <button
         ref={playerRef}
@@ -470,7 +484,7 @@ export default function HomeOctocat() {
         className={styles.character}
         data-ready={ready}
         hidden={active}
-        aria-label="Pet Mochi"
+        aria-label={`Pet ${pal}`}
         onPointerEnter={greet}
         onFocus={greet}
         disabled={!ready || active}
@@ -490,7 +504,7 @@ export default function HomeOctocat() {
         className={styles.companionControls}
         hidden={active || !ready}
       >
-        <button type="button" onClick={start} aria-label="Play with Mochi">
+        <button type="button" onClick={start} aria-label={`Play with ${pal}`}>
           Play <ArrowUp size={11} />
         </button>
       </div>
@@ -501,7 +515,7 @@ export default function HomeOctocat() {
               <div className={styles.brand}>
                 <span className={styles.dot} />
                 <div>
-                  <strong>Mochi</strong>
+                  <strong>{pal}</strong>
                   <span>a little higher</span>
                 </div>
               </div>
@@ -597,7 +611,21 @@ export default function HomeOctocat() {
                   {...animation}
                 >
                   <span className={styles.eyebrow}>a tiny escape</span>
-                  <h2>Little bunny. Big sky.</h2>
+                  <h2>{pal === "Mochi" ? "Little bunny" : pal === "Pip" ? "Little fox" : pal === "Volt" ? "Little bot" : "Little moth"}. Big sky.</h2>
+                  <div role="group" aria-label="Choose a climber"
+                    style={{ display: "flex", justifyContent: "center", gap: 4, marginTop: 8 }}>
+                    {(["Mochi", "Pip", "Volt", "Luma"] as const).map((name, i) => (
+                      <button key={name} type="button" aria-pressed={pal === name}
+                        onClick={() => setPal(name)}
+                        style={{
+                          borderRadius: 20, padding: "7px 10px", fontSize: 13,
+                          background: pal === name ? ["#fff4d7","#ff995a","#ffce62","#c4affe"][i] : "#223044",
+                          color: pal === name ? "#172235" : "white",
+                        }}>
+                        {name}
+                      </button>
+                    ))}
+                  </div>
                   <p>
                     Walk, then jump when you&apos;re ready.
                     <br />
@@ -779,7 +807,7 @@ export default function HomeOctocat() {
       </span>
       {unavailable && (
         <div className={styles.unavailable} role="status">
-          Mochi couldn&apos;t start. Reload to try again.
+          {pal} couldn&apos;t start. Reload to try again.
           <button
             type="button"
             onClick={() => setUnavailable(false)}

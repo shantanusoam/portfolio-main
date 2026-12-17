@@ -1,3 +1,4 @@
+import { drawPal, type Pal } from "./pals";
 import type { HomeOctocatMotion } from "./motion";
 import {
   CHARACTER_SIZE,
@@ -140,7 +141,7 @@ export class CanvasOctocatRenderer {
     canvas.width = canvas.height = CHARACTER_SIZE * this.dpr;
   }
 
-  render(m: HomeOctocatMotion, alpha = 1) {
+  render(m: HomeOctocatMotion, alpha = 1, pal: Pal = "Mochi") {
     const x =
       m.previousX + (m.x - m.previousX) * alpha + (m.playing ? m.fieldLeft : 0);
     const y =
@@ -164,7 +165,8 @@ export class CanvasOctocatRenderer {
     }
     ctx.save();
     ctx.translate(OX, OY);
-    drawMochi(ctx, mochiPose(m));
+    if (pal === "Mochi") drawMochi(ctx, mochiPose(m));
+    else drawPal(ctx, m, pal);
     ctx.restore();
     return { x, y };
   }

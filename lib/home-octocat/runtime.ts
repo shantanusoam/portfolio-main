@@ -1,3 +1,5 @@
+import { CanvasOctocatRenderer } from "./canvasRenderer";
+import type { Pal } from "./pals";
 import { FixedStepLoop } from "@/lib/mascot/core/FixedStepLoop";
 import { HomeOctocatMotion, type Ledge, type GamePhase } from "./motion";
 import { createHomeOctocatRenderer } from "./renderer";
@@ -155,10 +157,21 @@ export class HomeOctocatRuntime {
     this.render();
   };
 
+  private alternate?: CanvasOctocatRenderer;
+  private pal: Pal = "Mochi";
+
+  selectPal(pal: Pal, canvas: HTMLCanvasElement) {
+    if (pal !== "Mochi") this.alternate ??= new CanvasOctocatRenderer(canvas);
+    this.pal = pal;
+    this.render();
+  }
+
   private render(alpha = 1) {
     if (this.unavailable || this.destroyed) return;
     this.world.render(this.motion, alpha);
-    const { x, y } = this.renderer.render(this.motion, alpha);
+    const { x, y } = this.alternate && this.pal !== "Mochi"
+      ? this.alternate.render(this.motion, alpha, this.pal)
+      : this.renderer.render(this.motion, alpha);
     this.hitTarget.style.transform = `translate3d(${x - 32}px,${y - 72}px,0)`;
     this.hitTarget.dataset.motion = this.motion.state;
     this.hitTarget.dataset.reaction = this.motion.reaction;
@@ -290,6 +303,7 @@ export class HomeOctocatRuntime {
     document.removeEventListener("visibilitychange", this.syncLoop);
     document.fonts.removeEventListener("loadingdone", this.scheduleRefresh);
     this.canvas.removeEventListener("webglcontextlost", this.contextLost);
+    this.alternate?.destroy();
     this.renderer.destroy();
     this.world.destroy();
     this.audio.destroy();
